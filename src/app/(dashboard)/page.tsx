@@ -5,6 +5,30 @@ import { currentUser } from "@/lib/auth/current-user";
 import { notesForDate, type NoteSummary } from "@/lib/notion/queries";
 import { eventsForDay, lastCalendarSync, type CalendarEvent } from "@/lib/calendar/queries";
 import { EventItem } from "@/components/event-item";
+import { TodoItem } from "@/components/todo-item";
+import { todayYmd } from "@/lib/date";
+import { bucketOf, compareTodos } from "@/lib/todo/core";
+import { openTodos, type Todo } from "@/lib/todo/queries";
+import { toView } from "@/lib/todo/view";
+
+/** 오늘 화면에 보일 할 일: 기한 지남·오늘·7일 안 + 기한 없는 중요 일. 최대 8건 */
+const TODAY_TODO_LIMIT = 8;
+
+async function loadTodos(): Promise<{ shown: Todo[]; total: number } | null> {
+  const user = await currentUser();
+  if (!user.ok) return null;
+  try {
+    const open = await openTodos(user.userId);
+    const today = todayYmd();
+    const soon = open.filter((t) => {
+      const bucket = bucketOf(t.dueDate, today);
+      return bucket === "overdue" || bucket === "today" || bucket === "week" || (bucket === "undated" && t.priority === "high");
+    });
+    return { shown: soon.sort(compareTodos).slice(0, TODAY_TODO_LIMIT), total: open.length };
+  } catch {
+    return null;
+  }
+}
 
 async function loadNotes(ymd: string): Promise<NoteSummary[] | null> {
   const user = await currentUser();
@@ -32,6 +56,8 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
   const notes = await loadNotes(ymd);
   const notionReady = Boolean(process.env.NOTION_INTERNAL_TOKEN);
   const { events, calendarSynced } = await loadEvents(ymd);
+  const todos = await loadTodos();
+  const today = todayYmd();
 
   return (
     <>
@@ -64,11 +90,31 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
             </ul>
           )}
         </Card>
-        <Card title="중요 메일" badge={<StatusBadge tone="off">연동 전</StatusBadge>} footer={<TextLink href="/mail">메일 전체 보기</TextLink>}>
-          <EmptyState
-            title="아직 NAVER WORKS가 연결되지 않았습니다"
-            description="연결하면 긴급·중요로 분류된 메일 상위 5건이 표시됩니다."
-          />
+        <Card
+          title="할 일"
+          badge={
+            todos === null ? (
+              <StatusBadge tone="warn">DB 오류</StatusBadge>
+            ) : (
+              <StatusBadge tone={todos.total > 0 ? "ok" : "off"}>남은 {todos.total}건</StatusBadge>
+            )
+          }
+          footer={<TextLink href="/todos">할 일 전체 보기</TextLink>}
+        >
+          {todos === null ? (
+            <EmptyState title="DB에 연결하지 못했습니다" description="설정 화면에서 DB 연결 상태를 확인해 주세요." />
+          ) : todos.shown.length === 0 ? (
+            <EmptyState
+              title="7일 안에 기한인 할 일이 없습니다"
+              description={todos.total > 0 ? `기한이 먼 할 일 ${todos.total}건은 할 일 화면에서 볼 수 있습니다.` : undefined}
+            />
+          ) : (
+            <ul className="divide-y divide-border">
+              {todos.shown.map((t) => (
+                <TodoItem key={t.id} todo={toView(t, today)} compact />
+              ))}
+            </ul>
+          )}
         </Card>
         <Card
           title="회의록"

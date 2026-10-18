@@ -112,6 +112,8 @@ export const notionPage = app.table(
     createdTime: ts("created_time"),
     lastEditedTime: ts("last_edited_time"),
     contentSyncedEditedTime: ts("content_synced_edited_time"),
+    /** 할 일 분석에 쓴 본문의 수정 시각. contentSyncedEditedTime과 다르면 다시 분석한다 */
+    todoAnalyzedEditedTime: ts("todo_analyzed_edited_time"),
     archived: boolean("archived").notNull().default(false),
     syncedAt: ts("synced_at").notNull().defaultNow(),
   },
@@ -127,6 +129,39 @@ export const notionPageContent = app.table("notion_page_content", {
   blockCount: integer("block_count").notNull().default(0),
   truncated: boolean("truncated").notNull().default(false),
 });
+
+// ── 할 일 (회의록 분석 + 직접 추가) ─────────────────────
+
+export const todoStatus = ["open", "done"] as const;
+export const todoPriority = ["high", "normal", "low"] as const;
+
+export const todo = app.table(
+  "todo",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => appUser.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    detail: text("detail"),
+    status: text("status", { enum: todoStatus }).notNull().default("open"),
+    priority: text("priority", { enum: todoPriority }).notNull().default("normal"),
+    dueDate: ymd("due_date"),
+    /** 다른 사람이 맡은 일이면 그 사람 이름(내가 챙겨야 하는 일) */
+    owner: text("owner"),
+    source: text("source", { enum: ["analysis", "manual"] }).notNull(),
+    notionPageId: uuid("notion_page_id").references(() => notionPage.id, { onDelete: "set null" }),
+    /** 회의록 분석 결과 중복 방지 키. 직접 추가한 할 일은 null */
+    sourceKey: text("source_key"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    completedAt: ts("completed_at"),
+  },
+  (t) => [
+    uniqueIndex("todo_user_source_key_uq").on(t.userId, t.sourceKey),
+    index("todo_user_status_due_idx").on(t.userId, t.status, t.dueDate),
+  ],
+);
 
 // ── Google Calendar (Apps Script 브리지, D-11) ─────────
 

@@ -1,9 +1,12 @@
 import { notFound } from "next/navigation";
 import { NotionDoc } from "@/components/notion-doc";
-import { Card, EmptyState, PageHeader, TextLink } from "@/components/ui";
+import { TodoItem } from "@/components/todo-item";
+import { Card, EmptyState, PageHeader, StatusBadge, TextLink } from "@/components/ui";
 import { currentUser } from "@/lib/auth/current-user";
-import { formatYmdWithWeekday } from "@/lib/date";
+import { formatYmdWithWeekday, todayYmd } from "@/lib/date";
 import { getNote } from "@/lib/notion/queries";
+import { todosForNote } from "@/lib/todo/queries";
+import { toView } from "@/lib/todo/view";
 
 export default async function NotePage({ params }: PageProps<"/notes/[id]">) {
   const { id } = await params;
@@ -13,6 +16,8 @@ export default async function NotePage({ params }: PageProps<"/notes/[id]">) {
   }
   const note = await getNote(user.userId, id);
   if (!note) notFound();
+  const todos = await todosForNote(user.userId, note.id);
+  const today = todayYmd();
 
   return (
     <>
@@ -30,6 +35,17 @@ export default async function NotePage({ params }: PageProps<"/notes/[id]">) {
           </>
         }
       />
+      {todos.length > 0 ? (
+        <div className="mb-4">
+          <Card title="이 회의록에서 뽑은 할 일" badge={<StatusBadge tone="ok">{todos.length}건</StatusBadge>}>
+            <ul className="divide-y divide-border">
+              {todos.map((t) => (
+                <TodoItem key={t.id} todo={toView(t, today)} compact />
+              ))}
+            </ul>
+          </Card>
+        </div>
+      ) : null}
       <Card title="본문">
         {note.hasContent ? (
           <div className="max-w-3xl">

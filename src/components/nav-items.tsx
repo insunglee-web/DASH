@@ -38,12 +38,12 @@ export const NAV_ITEMS = [
     ),
   },
   {
-    href: "/mail",
-    label: "메일",
+    href: "/todos",
+    label: "할 일",
     icon: icon(
       <>
-        <rect x="3" y="5" width="18" height="14" rx="2.5" />
-        <path d="m4 7 8 6 8-6" />
+        <rect x="3.5" y="3.5" width="17" height="17" rx="3" />
+        <path d="m8 12 3 3 5-6" />
       </>,
     ),
   },

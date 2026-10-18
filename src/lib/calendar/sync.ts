@@ -7,9 +7,10 @@ import { BridgeError, callCalendarBridge, type BridgeCalendar, type BridgeEvent 
 import { describeError } from "../security/mask";
 import { toEventRow } from "./mapping";
 
-// 캘린더 동기화 (architecture.md 4-4): 기간 창(-7일 ~ +60일)을 통째로 다시 받아 DB와 맞춘다.
+// 캘린더 동기화 (architecture.md 4-4): 기간 창(-45일 ~ +60일)을 통째로 다시 받아 DB와 맞춘다.
+// 지난 기간은 월 달력에서 이번 달 1일까지 보이도록 45일로 잡는다(처음엔 7일).
 
-export const WINDOW_PAST_DAYS = 7;
+export const WINDOW_PAST_DAYS = 45;
 export const WINDOW_FUTURE_DAYS = 60;
 const LEASE_MS = 5 * 60 * 1000;
 

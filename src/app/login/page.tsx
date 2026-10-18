@@ -14,7 +14,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
     <div className="flex min-h-screen items-center justify-center px-4">
       <div className="w-full max-w-sm rounded-2xl border border-border bg-surface p-8">
         <h1 className="text-2xl font-bold">업무 대시보드</h1>
-        <p className="mt-2 text-sm text-muted">일정, 메일, 회의록을 한 화면에서 확인합니다.</p>
+        <p className="mt-2 text-sm text-muted">일정, 할 일, 회의록을 한 화면에서 확인합니다.</p>
         {message ? (
           <p role="alert" className="mt-5 rounded-lg bg-urgent/10 px-3 py-2.5 text-sm text-urgent">
             {message}

@@ -21,7 +21,7 @@ export function DateNav({ basePath, ymd }: { basePath: string; ymd: Ymd }) {
         ›
       </Link>
       {ymd !== today ? (
-        <Link href={basePath} className={btn}>
+        <Link href={`${basePath}?d=${today}`} className={btn}>
           오늘
         </Link>
       ) : null}

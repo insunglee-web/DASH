@@ -9,11 +9,18 @@ type Result = {
   contentsFetched?: number;
   calendars?: number;
   events?: number;
+  todosAdded?: number;
+  pagesAnalyzed?: number;
   message?: string;
+  analysisMessage?: string;
 };
 
 function summary(result: Result): string {
-  if (result.pagesFound !== undefined) return ` · 페이지 ${result.pagesFound}개, 본문 ${result.contentsFetched ?? 0}건`;
+  if (result.pagesAnalyzed !== undefined) return ` · 회의록 ${result.pagesAnalyzed}건 분석, 할 일 ${result.todosAdded ?? 0}건 추가`;
+  if (result.pagesFound !== undefined) {
+    const todos = result.todosAdded !== undefined ? `, 새 할 일 ${result.todosAdded}건` : "";
+    return ` · 페이지 ${result.pagesFound}개, 본문 ${result.contentsFetched ?? 0}건${todos}`;
+  }
   if (result.calendars !== undefined) return ` · 캘린더 ${result.calendars}개, 일정 ${result.events ?? 0}건`;
   return "";
 }
@@ -24,9 +31,10 @@ const STATUS_LABEL: Record<string, string> = {
   skipped: "건너뜀",
   deferred: "나중에 다시 시도",
   failed: "실패",
+  not_configured: "설정 필요",
 };
 
-export function SyncButton({ endpoint, label }: { endpoint: string; label: string }) {
+export function SyncButton({ endpoint, label, busyLabel }: { endpoint: string; label: string; busyLabel?: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
@@ -53,13 +61,14 @@ export function SyncButton({ endpoint, label }: { endpoint: string; label: strin
         disabled={busy}
         className="min-h-11 rounded-lg bg-accent px-4 text-sm font-medium text-white hover:opacity-90 disabled:opacity-60"
       >
-        {busy ? "동기화 중… (최대 몇 분)" : label}
+        {busy ? (busyLabel ?? "동기화 중… (최대 몇 분)") : label}
       </button>
       {result ? (
         <p role="status" className={`text-sm ${result.status === "failed" ? "text-urgent" : "text-muted"}`}>
           {STATUS_LABEL[result.status] ?? result.status}
           {summary(result)}
           {result.message ? ` · ${result.message}` : ""}
+          {result.analysisMessage ? ` · ${result.analysisMessage}` : ""}
         </p>
       ) : null}
     </div>

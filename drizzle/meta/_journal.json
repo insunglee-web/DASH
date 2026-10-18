@@ -15,6 +15,13 @@
       "when": 1792112598697,
       "tag": "0001_lock_down_app_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1792316501797,
+      "tag": "0002_todo",
+      "breakpoints": true
     }
   ]
 }

@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "업무 대시보드",
-  description: "일정, 메일, 회의록을 한 화면에서 보는 개인 업무 대시보드",
+  description: "일정, 할 일, 회의록을 한 화면에서 보는 개인 업무 대시보드",
   robots: { index: false, follow: false },
 };
 
