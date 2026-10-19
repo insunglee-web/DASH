@@ -149,7 +149,8 @@ export const todo = app.table(
     dueDate: ymd("due_date"),
     /** 다른 사람이 맡은 일이면 그 사람 이름(내가 챙겨야 하는 일) */
     owner: text("owner"),
-    source: text("source", { enum: ["analysis", "manual"] }).notNull(),
+    // notion: 회의록의 Notion 체크박스(동기화 때 자동 반영, 체크=완료)
+    source: text("source", { enum: ["analysis", "manual", "notion"] }).notNull(),
     notionPageId: uuid("notion_page_id").references(() => notionPage.id, { onDelete: "set null" }),
     /** 회의록 분석 결과 중복 방지 키. 직접 추가한 할 일은 null */
     sourceKey: text("source_key"),

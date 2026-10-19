@@ -1,8 +1,10 @@
 import "server-only";
-import { and, asc, desc, eq, gte, isNotNull, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNotNull, lte, notInArray, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { notionPage, todo } from "@/db/schema";
 import { audit } from "../db/audit";
+import type { DocBlock } from "../notion/render";
+import { checkboxKey, extractCheckboxes, extractDueDate } from "./checkbox";
 import type { TodoInput, TodoPriority, TodoStatus } from "./core";
 
 export type Todo = {
@@ -13,7 +15,7 @@ export type Todo = {
   priority: TodoPriority;
   dueDate: string | null;
   owner: string | null;
-  source: "analysis" | "manual";
+  source: "analysis" | "manual" | "notion";
   noteId: string | null;
   noteDate: string | null;
   createdAt: Date;
@@ -100,6 +102,59 @@ export async function updateTodo(userId: string, id: string, input: TodoInput): 
     .returning({ id: todo.id });
   if (rows.length > 0) await audit(userId, "todo.update", id, "success", { fields: Object.keys(input) });
   return rows.length > 0;
+}
+
+/**
+ * 회의록 동기화 때 그 페이지의 Notion 체크박스를 할 일로 반영한다.
+ * - 새 체크박스 → 할 일 추가(기한은 문장에서 읽음)
+ * - Notion에서 체크/해제 → 완료/다시 열림
+ * - 회의록에서 지운 체크박스는, 아직 열린 할 일이면 지운다(끝낸 것은 기록으로 남김)
+ */
+export async function syncCheckboxTodos(
+  userId: string,
+  page: { id: string; notionPageId: string; meetingDate: string | null },
+  blocks: DocBlock[],
+): Promise<number> {
+  const db = getDb();
+  const keys: string[] = [];
+  for (const item of extractCheckboxes(blocks)) {
+    const sourceKey = checkboxKey(page.notionPageId, item.text);
+    if (keys.includes(sourceKey)) continue;
+    keys.push(sourceKey);
+    const status: TodoStatus = item.checked ? "done" : "open";
+    await db
+      .insert(todo)
+      .values({
+        userId,
+        title: item.text.slice(0, 200),
+        status,
+        source: "notion",
+        notionPageId: page.id,
+        sourceKey,
+        dueDate: extractDueDate(item.text, page.meetingDate),
+        completedAt: item.checked ? new Date() : null,
+      })
+      .onConflictDoUpdate({
+        target: [todo.userId, todo.sourceKey],
+        set: {
+          status,
+          completedAt: item.checked ? sql`coalesce(${todo.completedAt}, now())` : null,
+          updatedAt: new Date(),
+        },
+      });
+  }
+  await db
+    .delete(todo)
+    .where(
+      and(
+        eq(todo.userId, userId),
+        eq(todo.source, "notion"),
+        eq(todo.notionPageId, page.id),
+        eq(todo.status, "open"),
+        ...(keys.length > 0 ? [notInArray(todo.sourceKey, keys)] : []),
+      ),
+    );
+  return keys.length;
 }
 
 export async function deleteTodo(userId: string, id: string): Promise<boolean> {

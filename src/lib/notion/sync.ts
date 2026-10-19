@@ -5,6 +5,7 @@ import { notionPage, notionPageContent, notionRoot, syncRun, syncState } from "@
 import { addDays, parseMeetingTitle, todayYmd } from "../date";
 import { DeferredError } from "../http/retry";
 import { describeError } from "../security/mask";
+import { syncCheckboxTodos } from "../todo/queries";
 import { normalizeId, notionConfigFromEnv, notionUrl, pageTitle, retrievePage, NotionError } from "./client";
 import { fetchPageContent, plainText } from "./render";
 import { collectChildPages } from "./tree";
@@ -167,6 +168,12 @@ export async function syncNotion(userId: string, options: { budgetMs?: number } 
           },
         });
       await db.update(notionPage).set({ contentSyncedEditedTime: item.lastEdited }).where(eq(notionPage.id, item.id));
+      // Notion 체크박스는 할 일로 바로 반영한다(체크=완료). Claude 분석과는 별개로 항상 동작한다.
+      await syncCheckboxTodos(
+        userId,
+        { id: item.id, notionPageId: item.notionPageId, meetingDate: dates.get(item.notionPageId) || null },
+        content.blocks,
+      );
       result.contentsFetched++;
     }
   } catch (error) {
