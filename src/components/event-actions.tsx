@@ -12,7 +12,7 @@ export function EventActions({ initial, testMode }: { initial: EventFormInitial 
   const [error, setError] = useState<string | null>(null);
 
   const remove = async () => {
-    if (!window.confirm(`'${initial.title}' 일정을 삭제할까요? Google Calendar에서도 삭제됩니다.`)) return;
+    if (!window.confirm(`'${initial.title}' 일정을 삭제할까요? 연결된 캘린더에서도 삭제됩니다.`)) return;
     setBusy(true);
     setError(null);
     try {

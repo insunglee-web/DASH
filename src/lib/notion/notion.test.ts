@@ -99,7 +99,7 @@ describe("fetchPageContent", () => {
       ],
     });
     expect(blocks[4]).toEqual({ kind: "childPage", title: "첨부 회의", pageId: "sub" });
-    expect(blocks[5]).toEqual({ kind: "unsupported", type: "image" });
+    expect(blocks[5]).toEqual({ kind: "image", blockId: "img", caption: "" });
     expect(blocks[6]).toEqual({ kind: "unsupported", type: "form" });
     expect(calls.some((c) => c.includes("/blocks/sub/"))).toBe(false);
     expect(plainText(blocks)).toContain("예산 확정");

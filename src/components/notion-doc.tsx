@@ -163,6 +163,20 @@ export function NotionDoc({ blocks }: { blocks: DocBlock[] }) {
                 📄 하위 페이지: {b.title || "(제목 없음)"}
               </p>
             );
+          case "image":
+            return (
+              <figure key={i} className="my-2">
+                {/* 같은 출처 프록시(/api/notion/image)로 받아 CSP를 넓히지 않는다 */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={`/api/notion/image/${b.blockId}`}
+                  alt={b.caption || "회의록 이미지"}
+                  loading="lazy"
+                  className="max-h-[70vh] max-w-full rounded-lg border border-border"
+                />
+                {b.caption ? <figcaption className="mt-1 text-xs text-muted">{b.caption}</figcaption> : null}
+              </figure>
+            );
           case "unsupported":
             return (
               <p key={i} className="text-sm text-muted">

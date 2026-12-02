@@ -16,6 +16,7 @@ export type DocBlock =
   | { kind: "table"; rows: Segment[][][] }
   | { kind: "link"; label: string; url: string }
   | { kind: "childPage"; title: string; pageId: string }
+  | { kind: "image"; blockId: string; caption: string }
   | { kind: "unsupported"; type: string };
 
 export const MAX_DEPTH = 5;
@@ -103,12 +104,17 @@ export function convertBlock(block: NotionBlock): DocBlock {
       const caption = toSegments(data.caption).map((s) => s.text).join("");
       return { kind: "link", label: caption || url, url };
     }
+    case "image": {
+      // Notion 이미지 주소는 1시간 뒤 만료되므로 블록 ID만 저장하고, 화면에서 /api/notion/image/{id}로 새로 받는다
+      const caption = toSegments(data.caption).map((s) => s.text).join("");
+      return { kind: "image", blockId: block.id, caption };
+    }
     case "unsupported": {
       const original = (block.unsupported as { block_type?: string } | undefined)?.block_type;
       return { kind: "unsupported", type: original ?? "unsupported" };
     }
     default:
-      // 이미지·파일 등은 Notion이 주는 임시 URL이 만료되므로 원문에서 보도록 안내한다
+      // 파일·동영상 등은 원문에서 보도록 안내한다
       return { kind: "unsupported", type: block.type };
   }
 }

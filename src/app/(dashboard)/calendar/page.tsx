@@ -9,12 +9,14 @@ import { Card, EmptyState, PageHeader, StatusBadge } from "@/components/ui";
 import { currentUser } from "@/lib/auth/current-user";
 import { addMonths, formatYmKo, monthGrid, resolveYm, ymOf, type Ym } from "@/lib/calendar/month";
 import { eventsBetween, eventsForWeek, filterDay, lastCalendarSync, writableCalendars } from "@/lib/calendar/queries";
+import { calendarProvider } from "@/lib/calendar/provider";
 import { WINDOW_FUTURE_DAYS, WINDOW_PAST_DAYS } from "@/lib/calendar/sync";
 import { formatTimeKo, formatYmdWithWeekday, toYmd, todayYmd, type Ymd } from "@/lib/date";
 import { todosDueBetween, type Todo } from "@/lib/todo/queries";
 
-// Apps Script의 TEST_MODE 기본값이 true라 제목 안내를 항상 보여준다. 실제 판단은 브리지가 한다.
-const TEST_MODE_HINT = true;
+// 예전 Google 브리지(Apps Script)는 TEST_MODE 기본값이 true라 제목 안내를 보여준다. 네이버 캘린더는 테스트 모드가 없다.
+const testModeHint = () => calendarProvider() === "google";
+const sourceName = () => (calendarProvider() === "naver" ? "네이버 캘린더" : "Google Calendar");
 
 const btn =
   "inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border bg-surface px-3 text-sm font-medium hover:bg-surface-muted";
@@ -74,7 +76,7 @@ async function MonthView({ ym }: { ym: Ym }) {
   const header = (
     <PageHeader
       title="일정"
-      subtitle="Google Calendar 일정과 할 일 기한 · 날짜를 누르면 주간 보기"
+      subtitle={`${sourceName()} 일정과 할 일 기한 · 날짜를 누르면 주간 보기`}
       actions={
         <>
           <ViewTabs view="month" ymd={ym === ymOf(today) ? today : `${ym}01`} />
@@ -134,7 +136,7 @@ async function WeekView({ ymd }: { ymd: Ymd }) {
   const header = (
     <PageHeader
       title="일정"
-      subtitle="Google Calendar · 선택한 날부터 7일"
+      subtitle={`${sourceName()} · 선택한 날부터 7일`}
       actions={
         <>
           <ViewTabs view="week" ymd={ymd} />
@@ -175,7 +177,7 @@ async function WeekView({ ymd }: { ymd: Ymd }) {
                   ) : (
                     <ul className="divide-y divide-border">
                       {events.map((event) => (
-                        <EventItem key={`${day}-${event.id}`} event={event} editable testMode={TEST_MODE_HINT} />
+                        <EventItem key={`${day}-${event.id}`} event={event} editable testMode={testModeHint()} />
                       ))}
                     </ul>
                   )}
@@ -188,15 +190,16 @@ async function WeekView({ ymd }: { ymd: Ymd }) {
           <Card title="새 일정">
             {writable.length === 0 ? (
               <p className="text-sm text-muted">
-                쓰기가 허용된 캘린더가 없습니다. Apps Script의 WRITE_CALENDAR_IDS를 확인한 뒤 동기화해 주세요.
+                쓰기가 허용된 캘린더가 없습니다. 동기화를 먼저 실행해 주세요.
               </p>
             ) : (
               <EventForm
                 calendars={writable}
-                testMode={TEST_MODE_HINT}
+                testMode={testModeHint()}
                 initial={{
-                  calendarId: writable[0].googleId,
-                  title: "[테스트] ",
+                  // 영업일정 캘린더가 있으면 기본으로 고른다
+                  calendarId: (writable.find((c) => c.name.includes("영업")) ?? writable[0]).googleId,
+                  title: testModeHint() ? "[테스트] " : "",
                   allDay: false,
                   date: ymd,
                   startTime: "10:00",

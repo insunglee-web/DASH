@@ -3,12 +3,13 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { gcalCalendar, gcalEvent } from "@/db/schema";
 import { audit } from "../db/audit";
-import { BridgeError, callCalendarBridge, type BridgeEvent } from "../gas/client";
+import { BridgeError, type BridgeEvent } from "../gas/client";
+import { callCalendar } from "./provider";
 import { toEventRow, type EventInput } from "./mapping";
 import { eventForWrite } from "./queries";
 import { bridgeErrorMessage } from "./sync";
 
-// 일정 쓰기 (F3-2): 브리지로 Google Calendar를 바꾼 뒤 DB 캐시를 맞춘다. 결과는 감사 로그에 남긴다.
+// 일정 쓰기 (F3-2): 캘린더 원본(네이버 CalDAV 또는 Google 브리지)을 바꾼 뒤 DB 캐시를 맞춘다. 결과는 감사 로그에 남긴다.
 
 export type WriteResult = { ok: true; id?: string } | { ok: false; error: string; status: number };
 
@@ -48,7 +49,7 @@ export async function createEvent(userId: string, input: EventInput): Promise<Wr
   const calendar = await writableCalendarRow(userId, input.calendarId);
   if (!calendar) return { ok: false, error: "쓰기가 허용된 캘린더가 아닙니다.", status: 403 };
   try {
-    const event = await callCalendarBridge<BridgeEvent>("createEvent", input);
+    const event = await callCalendar<BridgeEvent>("createEvent", input);
     const id = await upsertFromBridge(calendar.id, event);
     await audit(userId, "calendar.event.create", id, "success");
     return { ok: true, id };
@@ -72,7 +73,7 @@ async function target(userId: string, eventId: string) {
   const row = await eventForWrite(userId, eventId);
   if (!row) return { error: { ok: false, error: "일정을 찾을 수 없습니다.", status: 404 } as WriteResult };
   if (!row.writable) return { error: { ok: false, error: "쓰기가 허용되지 않은 캘린더입니다.", status: 403 } as WriteResult };
-  if (row.isRecurring) return { error: { ok: false, error: "반복 일정은 Google Calendar에서 수정해 주세요.", status: 400 } as WriteResult };
+  if (row.isRecurring) return { error: { ok: false, error: "반복 일정은 캘린더 앱에서 수정해 주세요.", status: 400 } as WriteResult };
   if (!row.lastUpdatedRemote) return { error: { ok: false, error: "일정 정보를 다시 동기화해 주세요.", status: 409 } as WriteResult };
   return { row };
 }
@@ -82,7 +83,7 @@ export async function updateEvent(userId: string, eventId: string, patch: EventP
   if ("error" in found) return found.error!;
   const { row } = found;
   try {
-    const event = await callCalendarBridge<BridgeEvent>("updateEvent", {
+    const event = await callCalendar<BridgeEvent>("updateEvent", {
       calendarId: row.googleCalendarId,
       icalUid: row.icalUid,
       instanceStart: row.instanceStart.toISOString(),
@@ -105,7 +106,7 @@ export async function deleteEvent(userId: string, eventId: string): Promise<Writ
   if ("error" in found) return found.error!;
   const { row } = found;
   try {
-    await callCalendarBridge("deleteEvent", {
+    await callCalendar("deleteEvent", {
       calendarId: row.googleCalendarId,
       icalUid: row.icalUid,
       instanceStart: row.instanceStart.toISOString(),

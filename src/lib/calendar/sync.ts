@@ -3,11 +3,12 @@ import { and, eq, gte, inArray, lt, notInArray, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { gcalCalendar, gcalEvent, syncRun, syncState } from "@/db/schema";
 import { addDays, seoulDayRange, todayYmd } from "../date";
-import { BridgeError, callCalendarBridge, type BridgeCalendar, type BridgeEvent } from "../gas/client";
+import { BridgeError, type BridgeCalendar, type BridgeEvent } from "../gas/client";
+import { callCalendar } from "./provider";
 import { describeError } from "../security/mask";
 import { toEventRow } from "./mapping";
 
-// 캘린더 동기화 (architecture.md 4-4): 기간 창(-45일 ~ +60일)을 통째로 다시 받아 DB와 맞춘다.
+// 캘린더 동기화 (architecture.md 4-4, 원본은 provider.ts: 네이버 CalDAV 또는 Google 브리지): 기간 창(-45일 ~ +60일)을 통째로 다시 받아 DB와 맞춘다.
 // 지난 기간은 월 달력에서 이번 달 1일까지 보이도록 45일로 잡는다(처음엔 7일).
 
 export const WINDOW_PAST_DAYS = 45;
@@ -52,7 +53,7 @@ export async function syncCalendar(userId: string, options: { budgetMs?: number 
 
   try {
     apiCalls++;
-    const calendars = await callCalendarBridge<BridgeCalendar[]>("listCalendars", {}, { deadline });
+    const calendars = await callCalendar<BridgeCalendar[]>("listCalendars", {}, { deadline });
     result.calendars = calendars.length;
 
     // 캘린더 목록 반영(브리지 허용 목록에서 빠진 캘린더는 일정과 함께 지운다)
@@ -85,7 +86,7 @@ export async function syncCalendar(userId: string, options: { budgetMs?: number 
         break;
       }
       apiCalls++;
-      const { events, truncated } = await callCalendarBridge<{ events: BridgeEvent[]; truncated: boolean }>(
+      const { events, truncated } = await callCalendar<{ events: BridgeEvent[]; truncated: boolean }>(
         "listEvents",
         { calendarId: googleId, from: from.toISOString(), to: to.toISOString() },
         { deadline },
@@ -166,6 +167,13 @@ export async function syncCalendar(userId: string, options: { budgetMs?: number 
 
 export function bridgeErrorMessage(error: BridgeError): string {
   switch (error.code) {
+    case "caldav_unauthorized":
+      return "네이버 캘린더 로그인에 실패했습니다. Vercel의 NAVER_CALDAV_USER(네이버 아이디)와 NAVER_CALDAV_PASSWORD(애플리케이션 비밀번호)를 확인해 주세요.";
+    case "caldav_unreachable":
+      return "네이버 캘린더 서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.";
+    case "caldav_error":
+    case "ambiguous":
+      return error.message;
     case "server_not_configured":
       return "Vercel에 GAS_CALENDAR_WEBAPP_URL 또는 GAS_CALENDAR_SHARED_SECRET이 없습니다.";
     case "not_configured":
@@ -175,7 +183,7 @@ export function bridgeErrorMessage(error: BridgeError): string {
     case "expired":
       return "요청 시각이 맞지 않습니다. 잠시 후 다시 시도해 주세요.";
     case "forbidden":
-      return "허용되지 않은 캘린더입니다. Apps Script의 READ_/WRITE_CALENDAR_IDS를 확인해 주세요.";
+      return error.message || "허용되지 않은 캘린더입니다.";
     case "test_mode":
     case "conflict":
     case "recurring_readonly":
