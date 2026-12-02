@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { DAVClient, type DAVCalendar, type DAVCalendarObject } from "tsdav";
 import { BridgeError, type BridgeAction, type BridgeCalendar, type BridgeEvent } from "../gas/client";
 import type { EventInput } from "../calendar/mapping";
+import { discoverCaldav } from "./discover";
 import { applyPatch, buildNewEvent, containsUid, expandCalendarObject, guardMutation, type EventPatch } from "./ical";
 
 // 네이버 캘린더 CalDAV 클라이언트. Apps Script 브리지와 같은 동작(listCalendars, listEvents, createEvent,
@@ -49,11 +50,35 @@ async function connect(deadline?: number): Promise<DAVClient> {
   });
   try {
     await client.login();
+    return client;
   } catch (error) {
     if (error instanceof BridgeError) throw error;
-    throw new BridgeError("caldav_error", `네이버 캘린더 연결 중 오류: ${(error as Error).message}`);
+    // 기본 방식이 실패하면 후보 주소를 직접 찾아본다
+    try {
+      const authorization = `Basic ${Buffer.from(`${username}:${password}`, "utf8").toString("base64")}`;
+      const doFetch = guardedFetch(deadline);
+      const found = await discoverCaldav(SERVER_URL, username, async (url, body, depth) => {
+        const res = await doFetch(url, {
+          method: "PROPFIND",
+          headers: { authorization, depth, "content-type": "application/xml; charset=utf-8" },
+          body,
+        });
+        return { status: res.status, text: await res.text(), location: res.headers.get("location") };
+      });
+      client.authHeaders = { authorization };
+      client.account = { accountType: "caldav", serverUrl: SERVER_URL, credentials: { username, password }, ...found };
+      return client;
+    } catch (fallbackError) {
+      if (fallbackError instanceof BridgeError) throw fallbackError;
+      if ((fallbackError as { status?: number }).status === 401) {
+        throw new BridgeError("caldav_unauthorized", "네이버 캘린더 로그인에 실패했습니다.");
+      }
+      throw new BridgeError(
+        "caldav_error",
+        `네이버 캘린더 연결 중 오류: ${(error as Error).message} / ${(fallbackError as Error).message}`,
+      );
+    }
   }
-  return client;
 }
 
 function displayName(cal: DAVCalendar): string {
