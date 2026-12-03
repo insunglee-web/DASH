@@ -43,7 +43,7 @@ export const connection = app.table(
     userId: uuid("user_id")
       .notNull()
       .references(() => appUser.id, { onDelete: "cascade" }),
-    provider: text("provider", { enum: ["naverworks", "notion", "gas_calendar"] }).notNull(),
+    provider: text("provider", { enum: ["naverworks", "notion", "gas_calendar", "mstodo"] }).notNull(),
     externalAccount: text("external_account"),
     scopes: text("scopes").array(),
     status: text("status", { enum: ["active", "reauth_required", "revoked", "error"] })
@@ -149,17 +149,24 @@ export const todo = app.table(
     dueDate: ymd("due_date"),
     /** 다른 사람이 맡은 일이면 그 사람 이름(내가 챙겨야 하는 일) */
     owner: text("owner"),
-    // notion: 회의록의 Notion 체크박스(동기화 때 자동 반영, 체크=완료)
-    source: text("source", { enum: ["analysis", "manual", "notion"] }).notNull(),
+    // notion: 회의록의 Notion 체크박스(동기화 때 자동 반영, 체크=완료), mstodo: Microsoft To Do에서 만든 할 일
+    source: text("source", { enum: ["analysis", "manual", "notion", "mstodo"] }).notNull(),
     notionPageId: uuid("notion_page_id").references(() => notionPage.id, { onDelete: "set null" }),
     /** 회의록 분석 결과 중복 방지 키. 직접 추가한 할 일은 null */
     sourceKey: text("source_key"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     completedAt: ts("completed_at"),
+    /** Microsoft To Do 작업 ID(연결된 경우) */
+    msTaskId: text("ms_task_id"),
+    /** 마지막 동기화 때 본 To Do 쪽 수정 시각. 다르면 To Do에서 고친 것 */
+    msRemoteModified: ts("ms_remote_modified"),
+    /** 마지막 동기화 시각. updatedAt이 이보다 늦으면 대시보드에서 고친 것 */
+    msSyncedAt: ts("ms_synced_at"),
   },
   (t) => [
     uniqueIndex("todo_user_source_key_uq").on(t.userId, t.sourceKey),
+    uniqueIndex("todo_user_ms_task_uq").on(t.userId, t.msTaskId),
     index("todo_user_status_due_idx").on(t.userId, t.status, t.dueDate),
   ],
 );
@@ -296,7 +303,7 @@ export const mailFeedback = app.table("mail_feedback", {
 
 // ── 동기화와 감사 로그 ──────────────────────────────────
 
-export const syncSource = ["mail", "calendar", "notion", "maintenance"] as const;
+export const syncSource = ["mail", "calendar", "notion", "maintenance", "mstodo"] as const;
 
 export const syncState = app.table(
   "sync_state",

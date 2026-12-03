@@ -3,6 +3,7 @@ import { and, asc, desc, eq, gte, isNotNull, lte, notInArray, sql } from "drizzl
 import { getDb } from "@/db/client";
 import { notionPage, todo } from "@/db/schema";
 import { audit } from "../db/audit";
+import { rememberDeletedTasks } from "../mstodo/sync";
 import type { DocBlock } from "../notion/render";
 import { checkboxKey, extractCheckboxes, extractDueDate } from "./checkbox";
 import type { TodoInput, TodoPriority, TodoStatus } from "./core";
@@ -15,7 +16,7 @@ export type Todo = {
   priority: TodoPriority;
   dueDate: string | null;
   owner: string | null;
-  source: "analysis" | "manual" | "notion";
+  source: "analysis" | "manual" | "notion" | "mstodo";
   noteId: string | null;
   noteDate: string | null;
   createdAt: Date;
@@ -141,9 +142,11 @@ export async function syncCheckboxTodos(
           completedAt: item.checked ? sql`coalesce(${todo.completedAt}, now())` : null,
           updatedAt: new Date(),
         },
+        // 체크 상태가 그대로면 건드리지 않는다(수정 시각이 바뀌면 To Do 쪽 변경을 덮어쓰게 된다)
+        setWhere: sql`${todo.status} is distinct from excluded.status`,
       });
   }
-  await db
+  const removed = await db
     .delete(todo)
     .where(
       and(
@@ -153,7 +156,9 @@ export async function syncCheckboxTodos(
         eq(todo.status, "open"),
         ...(keys.length > 0 ? [notInArray(todo.sourceKey, keys)] : []),
       ),
-    );
+    )
+    .returning({ msTaskId: todo.msTaskId });
+  await rememberDeletedTasks(userId, removed.map((r) => r.msTaskId));
   return keys.length;
 }
 
@@ -162,7 +167,10 @@ export async function deleteTodo(userId: string, id: string): Promise<boolean> {
   const rows = await getDb()
     .delete(todo)
     .where(and(eq(todo.userId, userId), eq(todo.id, id)))
-    .returning({ id: todo.id });
-  if (rows.length > 0) await audit(userId, "todo.delete", id, "success");
+    .returning({ id: todo.id, msTaskId: todo.msTaskId });
+  if (rows.length > 0) {
+    await rememberDeletedTasks(userId, rows.map((r) => r.msTaskId));
+    await audit(userId, "todo.delete", id, "success");
+  }
   return rows.length > 0;
 }

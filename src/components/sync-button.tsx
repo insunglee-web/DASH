@@ -13,6 +13,10 @@ type Result = {
   pagesAnalyzed?: number;
   message?: string;
   analysisMessage?: string;
+  pulled?: number;
+  pushed?: number;
+  created?: number;
+  deleted?: number;
 };
 
 function summary(result: Result): string {
@@ -20,6 +24,9 @@ function summary(result: Result): string {
   if (result.pagesFound !== undefined) {
     const todos = result.todosAdded !== undefined ? `, 새 할 일 ${result.todosAdded}건` : "";
     return ` · 페이지 ${result.pagesFound}개, 본문 ${result.contentsFetched ?? 0}건${todos}`;
+  }
+  if (result.pulled !== undefined) {
+    return ` · 가져옴 ${result.pulled}, 보냄 ${(result.pushed ?? 0) + (result.created ?? 0)}, 삭제 ${result.deleted ?? 0}`;
   }
   if (result.calendars !== undefined) return ` · 캘린더 ${result.calendars}개, 일정 ${result.events ?? 0}건`;
   return "";
