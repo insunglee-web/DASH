@@ -9,8 +9,9 @@ import {
 
 // 모든 화면과 API는 로그인 세션이 있어야 한다.
 // 예외: 로그인 화면, GitHub 로그인 흐름, 작업 엔드포인트(/api/jobs/*는 CRON_SECRET으로 따로 검증)
+//       /api/team-calendar(숙박사업실 공용 「놀발_휴무및영업」 캘린더 하나만 다루고, 출처를 따로 검사)
 
-const PUBLIC_PATHS = ["/login", "/api/auth/github/start", "/api/auth/github/callback"];
+const PUBLIC_PATHS = ["/login", "/api/auth/github/start", "/api/auth/github/callback", "/api/team-calendar"];
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 function isPublic(pathname: string): boolean {
