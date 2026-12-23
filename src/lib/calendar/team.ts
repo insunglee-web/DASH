@@ -9,7 +9,7 @@ import { validateEventInput } from "./mapping";
 export const TEAM_CALENDAR = "놀발_휴무및영업";
 // 달력 페이지가 열리는 주소 (짧은 주소와 원래 주소)
 export const TEAM_ORIGINS = ["https://nolcal.vercel.app", "https://price-scraper-iota.vercel.app"];
-const MAX_RANGE_DAYS = 100;
+const MAX_RANGE_DAYS = 800; // 이름 검색이 앞뒤 1년을 한 번에 읽는다
 
 type Call = <T>(action: BridgeAction, params?: object) => Promise<T>;
 export type TeamEvent = {

@@ -48,7 +48,7 @@ describe("team calendar", () => {
     expect(f.mock.calls.map((c) => c[0])).toEqual(["listCalendars", "createEvent", "deleteEvent", "deleteEvent"]);
   });
   it("너무 긴 기간과 모르는 동작은 거절한다", async () => {
-    await expect(listTeam(fake() as never, "20270101", "20271231")).rejects.toMatchObject({ code: "bad_request" });
+    await expect(listTeam(fake() as never, "20270101", "20301231")).rejects.toMatchObject({ code: "bad_request" });
     await expect(writeTeam(fake() as never, { action: "listCalendars" })).rejects.toMatchObject({ code: "bad_request" });
   });
 });
